@@ -17,6 +17,8 @@ curl "http://localhost:8080/v1/describe?entity=France"
 
 - **Browse endpoints** — DESCRIBE, WALK, SELECT, RELATIONS, STATS (no weights needed)
 - **Inference** — full forward pass with WalkFfn (weights lazy-loaded on first request)
+- **Browser workbench** — embedded GUI at `/` for inference, walk, explain, trace, and streaming
+- **Residual trace API** — `/v1/trace` summarizes layer trajectories and KV-vs-residual memory estimates
 - **Relation labels** — probe-confirmed labels from `feature_labels.json` in DESCRIBE responses
 - **Patch overlay** — apply knowledge patches via API without modifying base files
 - **Multi-model serving** — serve multiple vindexes from a directory
@@ -48,6 +50,8 @@ larql serve --dir ./vindexes/ --port 8080
 # With auth + TLS
 larql serve output/gemma3-4b.vindex --api-key "sk-abc123" --tls-cert cert.pem --tls-key key.pem
 ```
+
+Then open [http://localhost:8080/](http://localhost:8080/) for the browser workbench.
 
 ## CLI Options
 
@@ -199,6 +203,37 @@ POST /v1/infer
   ],
   "mode": "walk",
   "latency_ms": 210
+}
+```
+
+### Residual Trace Endpoint
+
+#### POST /v1/trace
+
+Residual stream summary for the current prompt. Supports dense or walk FFN backends and can return answer-token trajectories plus approximate KV-vs-residual memory usage.
+
+```json
+POST /v1/trace
+{"prompt": "The capital of France is", "mode": "walk", "positions": "last", "answer": "Paris", "with_attention": true}
+```
+
+```json
+{
+  "prompt": "The capital of France is",
+  "mode": "walk",
+  "token_count": 6,
+  "layers": [
+    {"layer": -1, "band": "embedding", "residual_norm": 53.2, "top1_token": "France", "top1_prob": 0.13},
+    {"layer": 24, "band": "knowledge", "residual_norm": 4021.6, "top1_token": "Paris", "top1_prob": 0.71}
+  ],
+  "answer_trajectory": [
+    {"layer": 24, "band": "knowledge", "rank": 1, "prob": 0.7140, "attn_logit": 105.7, "ffn_logit": 24.4}
+  ],
+  "memory_estimate": {
+    "kv_bytes_per_token_fp16": 12288,
+    "residual_bytes_per_token_f32": 10240,
+    "kv_to_residual_ratio": 1.2
+  }
 }
 ```
 

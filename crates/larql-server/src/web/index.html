@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LARQL Workbench</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">LARQL Browser Workbench</p>
+          <h1>Graph walk, residual traces, and editable weight queries in one local UI.</h1>
+          <p class="lede">
+            This frontend sits directly on top of <code>larql-server</code>. Use it to compare
+            dense vs walk inference, inspect feature routes, stream describe results, and visualize
+            residual layer trajectories in the browser.
+          </p>
+        </div>
+        <div class="hero-panel">
+          <label class="field compact">
+            <span>Model</span>
+            <select id="model-select"></select>
+          </label>
+          <div id="status-strip" class="status-strip"></div>
+          <pre id="setup-command" class="command-box"></pre>
+        </div>
+      </header>
+
+      <main class="main-grid">
+        <section class="card span-2">
+          <div class="card-head">
+            <h2>Model Snapshot</h2>
+            <button id="refresh-stats" class="ghost">Refresh</button>
+          </div>
+          <div id="stats-grid" class="stats-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Inference Lab</h2>
+          </div>
+          <form id="infer-form" class="stack">
+            <label class="field">
+              <span>Prompt</span>
+              <textarea id="infer-prompt" rows="4">The capital of France is</textarea>
+            </label>
+            <div class="form-row">
+              <label class="field compact">
+                <span>Mode</span>
+                <select id="infer-mode">
+                  <option value="walk">walk</option>
+                  <option value="dense">dense</option>
+                  <option value="compare">compare</option>
+                </select>
+              </label>
+              <label class="field compact">
+                <span>Top K</span>
+                <input id="infer-top" type="number" min="1" max="20" value="5" />
+              </label>
+            </div>
+            <button class="primary" type="submit">Run Inference</button>
+          </form>
+          <div id="infer-result" class="result-box"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Feature Walk</h2>
+          </div>
+          <form id="walk-form" class="stack">
+            <label class="field">
+              <span>Prompt</span>
+              <textarea id="walk-prompt" rows="3">The capital of France is</textarea>
+            </label>
+            <div class="form-row">
+              <label class="field compact">
+                <span>Layers</span>
+                <input id="walk-layers" type="text" placeholder="24-33 or 14,26,27" />
+              </label>
+              <label class="field compact">
+                <span>Top K</span>
+                <input id="walk-top" type="number" min="1" max="20" value="5" />
+              </label>
+            </div>
+            <button class="primary" type="submit">Inspect Walk</button>
+          </form>
+          <div id="walk-result" class="result-box"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Entity Describe</h2>
+          </div>
+          <form id="describe-form" class="stack">
+            <label class="field">
+              <span>Entity</span>
+              <input id="describe-entity" type="text" value="France" />
+            </label>
+            <div class="form-row">
+              <label class="field compact">
+                <span>Band</span>
+                <select id="describe-band">
+                  <option value="knowledge">knowledge</option>
+                  <option value="all">all</option>
+                  <option value="syntax">syntax</option>
+                  <option value="output">output</option>
+                </select>
+              </label>
+              <label class="field compact">
+                <span>Limit</span>
+                <input id="describe-limit" type="number" min="1" max="50" value="12" />
+              </label>
+            </div>
+            <button class="primary" type="submit">Describe Entity</button>
+          </form>
+          <div id="describe-result" class="result-box"></div>
+        </section>
+
+        <section class="card span-2">
+          <div class="card-head">
+            <h2>Explain Inference</h2>
+          </div>
+          <form id="explain-form" class="stack">
+            <label class="field">
+              <span>Prompt</span>
+              <textarea id="explain-prompt" rows="4">The capital of France is</textarea>
+            </label>
+            <div class="form-row three">
+              <label class="field compact">
+                <span>Top K</span>
+                <input id="explain-top" type="number" min="1" max="20" value="5" />
+              </label>
+              <label class="field compact">
+                <span>Per Layer</span>
+                <input id="explain-per-layer" type="number" min="1" max="10" value="3" />
+              </label>
+              <label class="field compact">
+                <span>Band</span>
+                <select id="explain-band">
+                  <option value="all">all</option>
+                  <option value="knowledge">knowledge</option>
+                  <option value="syntax">syntax</option>
+                  <option value="output">output</option>
+                </select>
+              </label>
+            </div>
+            <label class="checkbox">
+              <input id="explain-attention" type="checkbox" checked />
+              <span>Include attention summaries</span>
+            </label>
+            <button class="primary" type="submit">Explain Forward Pass</button>
+          </form>
+          <div id="explain-result" class="result-box tall"></div>
+        </section>
+
+        <section class="card span-2">
+          <div class="card-head">
+            <h2>Residual Trace</h2>
+          </div>
+          <form id="trace-form" class="stack">
+            <label class="field">
+              <span>Prompt</span>
+              <textarea id="trace-prompt" rows="5">The capital of France is</textarea>
+            </label>
+            <div class="form-row four">
+              <label class="field compact">
+                <span>Mode</span>
+                <select id="trace-mode">
+                  <option value="walk">walk</option>
+                  <option value="dense">dense</option>
+                </select>
+              </label>
+              <label class="field compact">
+                <span>Positions</span>
+                <select id="trace-positions">
+                  <option value="last">last</option>
+                  <option value="all">all</option>
+                </select>
+              </label>
+              <label class="field compact">
+                <span>Answer Token</span>
+                <input id="trace-answer" type="text" value="Paris" />
+              </label>
+              <label class="checkbox compact">
+                <input id="trace-attention" type="checkbox" checked />
+                <span>Attention</span>
+              </label>
+            </div>
+            <button class="primary" type="submit">Trace Residual Stream</button>
+          </form>
+          <div id="trace-result" class="result-box tall"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>WebSocket Stream</h2>
+          </div>
+          <form id="stream-form" class="stack">
+            <label class="field compact">
+              <span>Type</span>
+              <select id="stream-type">
+                <option value="describe">describe</option>
+                <option value="infer">infer</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Entity or Prompt</span>
+              <textarea id="stream-input" rows="4">France</textarea>
+            </label>
+            <button class="primary" type="submit">Open Stream</button>
+          </form>
+          <pre id="stream-log" class="stream-log"></pre>
+        </section>
+      </main>
+    </div>
+
+    <template id="loading-template">
+      <div class="loading">Working…</div>
+    </template>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
