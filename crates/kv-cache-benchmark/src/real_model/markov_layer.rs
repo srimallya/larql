@@ -7,11 +7,11 @@
 //! - Cold tier: older tokens stored as token IDs only (4 bytes each)
 //! - Reconstruction: replay from token IDs through forward pass
 
-use ndarray::Array2;
-use larql_inference::model::ModelWeights;
-use larql_inference::forward::{embed_tokens_pub, run_ffn};
 use larql_inference::attention::run_attention_with_kv;
 use larql_inference::ffn::WeightFfn;
+use larql_inference::forward::{embed_tokens_pub, run_ffn};
+use larql_inference::model::ModelWeights;
+use ndarray::Array2;
 
 /// Result of Markov RS forward pass.
 pub struct MarkovResult {
@@ -52,8 +52,8 @@ pub fn run_markov_forward(
         // Capture residual before this layer
         residuals.push(h.clone());
 
-        let (h_post_attn, _k, _v) = run_attention_with_kv(weights, &h, layer)
-            .expect("attention failed");
+        let (h_post_attn, _k, _v) =
+            run_attention_with_kv(weights, &h, layer).expect("attention failed");
         let (h_out, _) = run_ffn(weights, &h_post_attn, layer, &ffn, false);
         h = h_out;
     }

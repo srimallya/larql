@@ -1,11 +1,11 @@
-use kv_cache_benchmark::*;
 use kv_cache_benchmark::benchmark;
+use kv_cache_benchmark::graph_walk::GraphWalk;
+use kv_cache_benchmark::hybrid_cracked::HybridCrackedAttention;
+use kv_cache_benchmark::markov_residual::MarkovResidual;
 use kv_cache_benchmark::model_config::ModelConfig;
 use kv_cache_benchmark::standard_kv::StandardKv;
 use kv_cache_benchmark::turboquant::TurboQuant;
-use kv_cache_benchmark::markov_residual::MarkovResidual;
-use kv_cache_benchmark::hybrid_cracked::HybridCrackedAttention;
-use kv_cache_benchmark::graph_walk::GraphWalk;
+use kv_cache_benchmark::*;
 
 #[test]
 fn test_all_strategies_memory_ordering() {
@@ -55,7 +55,11 @@ fn test_memory_sweep_produces_data() {
     assert_eq!(points.len(), 12);
 
     for point in &points {
-        assert!(point.memory_bytes > 0, "Zero memory for {}", point.strategy_name);
+        assert!(
+            point.memory_bytes > 0,
+            "Zero memory for {}",
+            point.strategy_name
+        );
     }
 }
 
@@ -104,7 +108,10 @@ fn test_370k_memory_ratios() {
     assert!(ratio_mrk > 100.0, "Markov ratio: {ratio_mrk:.1}×");
 
     // Graph Walk: even more (same cold tier, no window overhead)
-    assert!(ratio_gw > ratio_mrk, "Graph Walk should compress more than Markov RS");
+    assert!(
+        ratio_gw > ratio_mrk,
+        "Graph Walk should compress more than Markov RS"
+    );
 
     println!("At 370K tokens on {}:", config.name);
     println!("  Standard KV:   {:.1} GB", mem_std / 1e9);
@@ -186,10 +193,26 @@ fn test_370k_five_strategy_ratios() {
 
     println!("At 370K tokens on {}:", config.name);
     println!("  Standard KV:   {:.1} GB", mem_std / 1e9);
-    println!("  TurboQuant 4b: {:.1} GB ({:.1}x)", mem_tq / 1e9, mem_std / mem_tq);
-    println!("  Markov RS:     {:.1} MB ({:.0}x)", mem_mrk / 1e6, mem_std / mem_mrk);
-    println!("  Hybrid RS+CA:  {:.1} MB ({:.0}x)", mem_hyb / 1e6, mem_std / mem_hyb);
-    println!("  Graph Walk:    {:.1} MB ({:.0}x)", mem_gw / 1e6, mem_std / mem_gw);
+    println!(
+        "  TurboQuant 4b: {:.1} GB ({:.1}x)",
+        mem_tq / 1e9,
+        mem_std / mem_tq
+    );
+    println!(
+        "  Markov RS:     {:.1} MB ({:.0}x)",
+        mem_mrk / 1e6,
+        mem_std / mem_mrk
+    );
+    println!(
+        "  Hybrid RS+CA:  {:.1} MB ({:.0}x)",
+        mem_hyb / 1e6,
+        mem_std / mem_hyb
+    );
+    println!(
+        "  Graph Walk:    {:.1} MB ({:.0}x)",
+        mem_gw / 1e6,
+        mem_std / mem_gw
+    );
 
     // Hybrid should be between TQ and Markov RS in compression
     assert!(mem_std / mem_hyb > 5.0, "Hybrid compression too low");

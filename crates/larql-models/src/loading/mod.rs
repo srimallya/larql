@@ -4,8 +4,8 @@
 //! the canonical `ModelWeights` struct. All format-specific concerns
 //! (MXFP4 dequantization, HF cache resolution, GGUF parsing) live here.
 
-pub mod safetensors;
 pub mod gguf;
+pub mod safetensors;
 
-pub use safetensors::{load_model_dir, resolve_model_path};
 pub use gguf::load_gguf;
+pub use safetensors::{load_model_dir, resolve_model_path};

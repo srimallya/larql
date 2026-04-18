@@ -3,9 +3,9 @@ use std::time::Instant;
 
 use clap::Args;
 use indicatif::{ProgressBar, ProgressStyle};
-use larql_vindex::IndexBuildCallbacks;
+use larql_inference::InferenceModel;
 use larql_vindex::write_model_weights;
-use larql_inference::{ InferenceModel};
+use larql_vindex::IndexBuildCallbacks;
 
 #[derive(Args)]
 pub struct ExtractIndexArgs {
@@ -49,7 +49,9 @@ fn parse_extract_level(s: &str) -> Result<larql_vindex::ExtractLevel, String> {
         "browse" => Ok(larql_vindex::ExtractLevel::Browse),
         "inference" => Ok(larql_vindex::ExtractLevel::Inference),
         "all" => Ok(larql_vindex::ExtractLevel::All),
-        _ => Err(format!("unknown extract level: {s} (expected: browse, inference, all)")),
+        _ => Err(format!(
+            "unknown extract level: {s} (expected: browse, inference, all)"
+        )),
     }
 }
 
@@ -89,13 +91,7 @@ impl IndexBuildCallbacks for CliBuildCallbacks {
             .set_message(format!("{component} L{layer} ({}/{})", layer + 1, total));
     }
 
-    fn on_feature_progress(
-        &mut self,
-        component: &str,
-        _layer: usize,
-        done: usize,
-        total: usize,
-    ) {
+    fn on_feature_progress(&mut self, component: &str, _layer: usize, done: usize, total: usize) {
         if total > 0 {
             self.feature_bar.set_length(total as u64);
         }
@@ -143,7 +139,10 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
 
         larql_vindex::build_vindex_from_vectors(vectors_dir, &args.output, &mut callbacks)?;
 
-        if matches!(level, larql_vindex::ExtractLevel::Inference | larql_vindex::ExtractLevel::All) {
+        if matches!(
+            level,
+            larql_vindex::ExtractLevel::Inference | larql_vindex::ExtractLevel::All
+        ) {
             let model_name = args.model.as_deref().ok_or(
                 "--model required with --level inference/all (need model to extract weights)",
             )?;
@@ -169,8 +168,13 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
             larql_vindex::StorageDtype::F32 => "f32",
             larql_vindex::StorageDtype::F16 => "f16",
         };
-        eprintln!("Extracting: {} → {} (level={}, dtype={})",
-            model_path.display(), args.output.display(), level_str, dtype_str);
+        eprintln!(
+            "Extracting: {} → {} (level={}, dtype={})",
+            model_path.display(),
+            args.output.display(),
+            level_str,
+            dtype_str
+        );
 
         let output = &args.output;
 
@@ -203,10 +207,7 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("  Output: {}", args.output.display());
 
     if build_elapsed.as_secs() >= 60 {
-        eprintln!(
-            "  Build time: {:.1}min",
-            build_elapsed.as_secs_f64() / 60.0
-        );
+        eprintln!("  Build time: {:.1}min", build_elapsed.as_secs_f64() / 60.0);
     } else {
         eprintln!("  Build time: {:.1}s", build_elapsed.as_secs_f64());
     }
@@ -245,7 +246,8 @@ pub fn run(args: ExtractIndexArgs) -> Result<(), Box<dyn std::error::Error>> {
     let total_size: u64 = std::fs::read_dir(&args.output)
         .ok()
         .map(|entries| {
-            entries.filter_map(|e| e.ok())
+            entries
+                .filter_map(|e| e.ok())
                 .filter_map(|e| e.metadata().ok())
                 .map(|m| m.len())
                 .sum()

@@ -9,8 +9,8 @@
 //! Used by GGUF model files. Each format stores blocks of 32 elements
 //! with shared scale factors.
 
-use crate::detect::ModelError;
 use super::half::f16_to_f32;
+use crate::detect::ModelError;
 
 // GGML tensor type IDs
 pub const TYPE_F32: u32 = 0;
@@ -37,8 +37,8 @@ pub fn tensor_data_size(tensor_type: u32, n_elements: usize) -> Result<usize, Mo
         TYPE_Q5_0 => Ok(n_elements / 32 * 22),
         TYPE_Q5_1 => Ok(n_elements / 32 * 24),
         TYPE_Q8_0 => Ok(n_elements / 32 * 34),
-        TYPE_Q4_K => Ok(n_elements / 256 * 148),  // super-block of 256 = 148 bytes
-        TYPE_Q6_K => Ok(n_elements / 256 * 210),  // super-block of 256 = 210 bytes
+        TYPE_Q4_K => Ok(n_elements / 256 * 148), // super-block of 256 = 148 bytes
+        TYPE_Q6_K => Ok(n_elements / 256 * 210), // super-block of 256 = 210 bytes
         TYPE_Q2_K => Ok(n_elements / 256 * 84),
         TYPE_Q3_K => Ok(n_elements / 256 * 110),
         TYPE_Q5_K => Ok(n_elements / 256 * 176),
@@ -67,13 +67,16 @@ pub fn type_name(tensor_type: u32) -> &'static str {
 }
 
 /// Dequantize raw bytes to f32 based on GGML tensor type.
-pub fn dequantize(data: &[u8], tensor_type: u32, n_elements: usize) -> Result<Vec<f32>, ModelError> {
+pub fn dequantize(
+    data: &[u8],
+    tensor_type: u32,
+    n_elements: usize,
+) -> Result<Vec<f32>, ModelError> {
     match tensor_type {
-        TYPE_F32 => {
-            Ok(data.chunks_exact(4)
-                .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-                .collect())
-        }
+        TYPE_F32 => Ok(data
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()),
         TYPE_F16 => Ok(super::half::decode_f16(data)),
         TYPE_BF16 => Ok(super::half::decode_bf16(data)),
         TYPE_Q4_0 => dequantize_q4_0(data, n_elements),
@@ -229,7 +232,9 @@ pub fn dequantize_q4_k(data: &[u8], n_elements: usize) -> Result<Vec<f32>, Model
         let mut scales = [0u8; 8];
         let mut mins = [0u8; 8];
         // Lower 6 bits of scales from bytes 0-7
-        for (j, &s) in sc[..8].iter().enumerate() { scales[j] = s & 0x3F; }
+        for (j, &s) in sc[..8].iter().enumerate() {
+            scales[j] = s & 0x3F;
+        }
         // 4-bit mins from bytes 16-19
         let mb = &block[16..20];
         for j in 0..4 {
@@ -263,8 +268,8 @@ pub fn dequantize_q6_k(data: &[u8], n_elements: usize) -> Result<Vec<f32>, Model
 
     for sb in 0..n_blocks {
         let block = &data[sb * block_size..(sb + 1) * block_size];
-        let ql = &block[0..128];    // lower 4 bits
-        let qh = &block[128..192];  // upper 2 bits
+        let ql = &block[0..128]; // lower 4 bits
+        let qh = &block[128..192]; // upper 2 bits
         let scales = &block[192..208]; // 16 int8 scales
         let d = f16_to_f32(u16::from_le_bytes([block[208], block[209]]));
 
@@ -272,7 +277,11 @@ pub fn dequantize_q6_k(data: &[u8], n_elements: usize) -> Result<Vec<f32>, Model
             let sc = d * (sc_byte as i8) as f32;
             for i in 0..16 {
                 let idx = j * 16 + i;
-                let lo4 = if idx % 2 == 0 { ql[idx / 2] & 0x0F } else { (ql[idx / 2] >> 4) & 0x0F };
+                let lo4 = if idx % 2 == 0 {
+                    ql[idx / 2] & 0x0F
+                } else {
+                    (ql[idx / 2] >> 4) & 0x0F
+                };
                 let hi2_byte = qh[idx / 4];
                 let hi2 = (hi2_byte >> ((idx % 4) * 2)) & 0x03;
                 let val = ((lo4 as i32) | ((hi2 as i32) << 4)) - 32;
@@ -289,7 +298,10 @@ pub fn dequantize_q6_k(data: &[u8], n_elements: usize) -> Result<Vec<f32>, Model
 /// Input must be a multiple of 32 elements.
 /// Output: 18 bytes per block (f16 scale + 16 bytes of packed 4-bit quants).
 pub fn quantize_q4_0(data: &[f32]) -> Vec<u8> {
-    assert!(data.len().is_multiple_of(32), "Q4_0: element count must be multiple of 32");
+    assert!(
+        data.len().is_multiple_of(32),
+        "Q4_0: element count must be multiple of 32"
+    );
     let n_blocks = data.len() / 32;
     let mut out = Vec::with_capacity(n_blocks * 18);
 
@@ -321,7 +333,10 @@ pub fn quantize_q4_0(data: &[f32]) -> Vec<u8> {
 /// Input must be a multiple of 32 elements.
 /// Output: 34 bytes per block (f16 scale + 32 signed int8 quants).
 pub fn quantize_q8_0(data: &[f32]) -> Vec<u8> {
-    assert!(data.len().is_multiple_of(32), "Q8_0: element count must be multiple of 32");
+    assert!(
+        data.len().is_multiple_of(32),
+        "Q8_0: element count must be multiple of 32"
+    );
     let n_blocks = data.len() / 32;
     let mut out = Vec::with_capacity(n_blocks * 34);
 
@@ -342,7 +357,6 @@ pub fn quantize_q8_0(data: &[f32]) -> Vec<u8> {
     }
     out
 }
-
 
 // Compute operations (matvec, vecmat, NEON kernels) moved to larql-compute.
 // See: crates/larql-compute/src/cpu/ops/
@@ -412,7 +426,7 @@ mod tests {
     fn q8_0_basic() {
         let mut block = vec![0x00, 0x38]; // f16 scale = 0.5
         for _ in 0..16 {
-            block.push(2u8);    // +2 → 2*0.5 = 1.0
+            block.push(2u8); // +2 → 2*0.5 = 1.0
             block.push(0xFEu8); // -2 as i8 → -2*0.5 = -1.0
         }
         let result = dequantize_q8_0(&block, 32).unwrap();
@@ -463,7 +477,8 @@ mod tests {
 
     #[test]
     fn f32_passthrough() {
-        let data: Vec<u8> = [1.0f32, -2.0, 3.0].iter()
+        let data: Vec<u8> = [1.0f32, -2.0, 3.0]
+            .iter()
             .flat_map(|v| v.to_le_bytes())
             .collect();
         let result = dequantize(&data, TYPE_F32, 3).unwrap();

@@ -33,7 +33,9 @@ pub struct TemplateAttnCache {
 
 impl TemplateAttnCache {
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            entries: Vec::new(),
+        }
     }
 
     /// Estimated memory per template for Gemma 3-4B.
@@ -80,6 +82,10 @@ mod tests {
         let per_template = TemplateAttnCache::bytes_per_template_gemma_4b();
         let total = per_template * 1000;
         // 1000 templates ≈ 1.5 GB — fits in RAM, cacheable on CDN
-        assert!(total < 2_000_000_000, "1000 templates too large: {} GB", total / 1_000_000_000);
+        assert!(
+            total < 2_000_000_000,
+            "1000 templates too large: {} GB",
+            total / 1_000_000_000
+        );
     }
 }

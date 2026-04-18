@@ -1,6 +1,6 @@
-use kv_cache_benchmark::*;
-use kv_cache_benchmark::model_config::ModelConfig;
 use kv_cache_benchmark::markov_residual::MarkovResidual;
+use kv_cache_benchmark::model_config::ModelConfig;
+use kv_cache_benchmark::*;
 
 #[test]
 fn test_markov_cold_tier_size() {
@@ -60,12 +60,8 @@ fn test_markov_encode_decode() {
     let strategy = MarkovResidual::new(4);
     let dim = 8;
 
-    let keys: Vec<Vec<f32>> = (0..10)
-        .map(|i| vec![i as f32; dim])
-        .collect();
-    let values: Vec<Vec<f32>> = (0..10)
-        .map(|i| vec![i as f32 + 100.0; dim])
-        .collect();
+    let keys: Vec<Vec<f32>> = (0..10).map(|i| vec![i as f32; dim]).collect();
+    let values: Vec<Vec<f32>> = (0..10).map(|i| vec![i as f32 + 100.0; dim]).collect();
 
     let encoded = strategy.encode(&keys, &values);
     let (dec_keys, dec_values) = strategy.decode(&encoded, 10, dim);
@@ -112,7 +108,8 @@ fn test_markov_reconstruction_exact() {
             assert!(
                 (dec_keys[i][j] - keys[i][j]).abs() < 1e-6,
                 "Not bit-perfect at [{i}][{j}]: {} vs {}",
-                dec_keys[i][j], keys[i][j],
+                dec_keys[i][j],
+                keys[i][j],
             );
         }
     }

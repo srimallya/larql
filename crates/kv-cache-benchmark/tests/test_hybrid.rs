@@ -1,7 +1,7 @@
-use kv_cache_benchmark::*;
-use kv_cache_benchmark::model_config::ModelConfig;
-use kv_cache_benchmark::hybrid_cracked::HybridCrackedAttention;
 use kv_cache_benchmark::hybrid_cracked::head_classifier::HeadClassification;
+use kv_cache_benchmark::hybrid_cracked::HybridCrackedAttention;
+use kv_cache_benchmark::model_config::ModelConfig;
+use kv_cache_benchmark::*;
 
 #[test]
 fn test_hybrid_head_classification() {
@@ -134,6 +134,11 @@ fn test_hybrid_in_memory_ordering() {
     assert!(mem_tq > mem_hybrid, "TurboQuant should > Hybrid");
     assert!(mem_hybrid > mem_gw, "Hybrid should > Graph Walk (per-conv)");
 
-    println!("Memory at 4K: std={:.1}MB, tq={:.1}MB, hybrid={:.1}MB, gw={:.1}KB",
-        mem_std as f64/1e6, mem_tq as f64/1e6, mem_hybrid as f64/1e6, mem_gw as f64/1e3);
+    println!(
+        "Memory at 4K: std={:.1}MB, tq={:.1}MB, hybrid={:.1}MB, gw={:.1}KB",
+        mem_std as f64 / 1e6,
+        mem_tq as f64 / 1e6,
+        mem_hybrid as f64 / 1e6,
+        mem_gw as f64 / 1e3
+    );
 }

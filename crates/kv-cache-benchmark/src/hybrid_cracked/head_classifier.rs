@@ -117,8 +117,16 @@ mod tests {
     fn test_gemma_4b_classification() {
         let cls = HeadClassification::gemma_4b();
         assert_eq!(cls.total_heads, 340); // 34 layers × 10 heads
-        assert!(cls.static_fraction > 0.95, "Expected >95% static, got {:.1}%", cls.static_fraction * 100.0);
-        assert!(cls.total_dynamic < 20, "Expected <20 dynamic heads, got {}", cls.total_dynamic);
+        assert!(
+            cls.static_fraction > 0.95,
+            "Expected >95% static, got {:.1}%",
+            cls.static_fraction * 100.0
+        );
+        assert!(
+            cls.total_dynamic < 20,
+            "Expected <20 dynamic heads, got {}",
+            cls.total_dynamic
+        );
     }
 
     #[test]
@@ -128,7 +136,11 @@ mod tests {
         assert!(dynamic.contains(&13), "L13 should be dynamic");
         assert!(dynamic.contains(&24), "L24 should be dynamic");
         // Most layers should be all-static
-        assert!(dynamic.len() < 10, "Too many dynamic layers: {}", dynamic.len());
+        assert!(
+            dynamic.len() < 10,
+            "Too many dynamic layers: {}",
+            dynamic.len()
+        );
     }
 
     #[test]

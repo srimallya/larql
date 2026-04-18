@@ -1,9 +1,9 @@
-pub mod routing_table;
-pub mod walk_state;
-pub mod template;
 pub mod fallback;
+pub mod routing_table;
+pub mod template;
+pub mod walk_state;
 
-use crate::{KvStrategy, model_config::ModelConfig};
+use crate::{model_config::ModelConfig, KvStrategy};
 
 /// Strategy 4: Residual Stream Graph Walk.
 ///
@@ -31,7 +31,7 @@ impl GraphWalk {
     /// Default for Gemma 3-4B based on measured values.
     pub fn gemma_4b() -> Self {
         Self {
-            vindex_bytes: 1_500_000_000, // 1.5 GB Q4 vindex
+            vindex_bytes: 1_500_000_000,  // 1.5 GB Q4 vindex
             routing_table_bytes: 360_448, // 352 KB routing table
             num_features: 348_000,
             num_layers: 34,
@@ -39,7 +39,12 @@ impl GraphWalk {
     }
 
     /// Create with custom parameters.
-    pub fn new(vindex_bytes: usize, routing_table_bytes: usize, num_features: usize, num_layers: usize) -> Self {
+    pub fn new(
+        vindex_bytes: usize,
+        routing_table_bytes: usize,
+        num_features: usize,
+        num_layers: usize,
+    ) -> Self {
         Self {
             vindex_bytes,
             routing_table_bytes,
@@ -76,7 +81,12 @@ impl KvStrategy for GraphWalk {
         buf
     }
 
-    fn decode(&self, _encoded: &[u8], num_vectors: usize, dim: usize) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
+    fn decode(
+        &self,
+        _encoded: &[u8],
+        num_vectors: usize,
+        dim: usize,
+    ) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
         // Graph Walk produces predictions via graph lookup, not K/V reconstruction.
         // For the synthetic benchmark, we return zeros to indicate "no K/V vectors".
         // Accuracy is measured differently: top-1 token match, not MSE on K/V.

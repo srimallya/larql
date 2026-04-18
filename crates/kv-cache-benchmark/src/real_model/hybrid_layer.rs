@@ -6,11 +6,11 @@
 //! 2. Cache building: store static head attention outputs per template
 //! 3. Hybrid inference: cached static heads + dynamic-only KV + vindex FFN
 
-use ndarray::{Array2, ArrayView1, s};
-use larql_inference::model::ModelWeights;
 use larql_inference::attention::run_attention_block;
-use larql_inference::forward::{embed_tokens_pub, run_ffn, apply_norm};
 use larql_inference::ffn::WeightFfn;
+use larql_inference::forward::{apply_norm, embed_tokens_pub, run_ffn};
+use larql_inference::model::ModelWeights;
+use ndarray::{s, Array2, ArrayView1};
 
 /// Per-head attention output for one entity on one layer.
 /// Shape: [seq_len, head_dim] per head.
@@ -48,10 +48,7 @@ pub struct ModelHeadClassification {
 
 /// Capture per-head attention outputs for a given prompt.
 /// Returns per-head output at the last token position for each layer.
-pub fn capture_per_head_attention(
-    weights: &ModelWeights,
-    token_ids: &[u32],
-) -> Vec<PerHeadOutput> {
+pub fn capture_per_head_attention(weights: &ModelWeights, token_ids: &[u32]) -> Vec<PerHeadOutput> {
     let num_layers = weights.num_layers;
     let num_q = weights.num_q_heads;
     let head_dim = weights.head_dim;
@@ -63,8 +60,7 @@ pub fn capture_per_head_attention(
     for layer in 0..num_layers {
         // Run attention with capture enabled to get the pre-O-projection output
         let (h_post_attn, attn_projected, _attn_weights) =
-            run_attention_block(weights, &h, layer, false)
-                .expect("attention failed");
+            run_attention_block(weights, &h, layer, false).expect("attention failed");
 
         // Extract per-head output from attn_projected (post-O-projection, [seq, hidden])
         // For classification, we use the last token's output.
@@ -87,10 +83,7 @@ pub fn capture_per_head_attention(
             heads.push(last_tok.slice(s![start..end]).to_vec());
         }
 
-        per_layer_heads.push(PerHeadOutput {
-            layer,
-            heads,
-        });
+        per_layer_heads.push(PerHeadOutput { layer, heads });
 
         // Continue forward pass
         let (h_out, _) = run_ffn(weights, &h_post_attn, layer, &ffn, false);
@@ -226,7 +219,8 @@ pub fn run_hybrid_inference(
     let mut dynamic_layers = 0;
 
     for layer in 0..num_layers {
-        let layer_results: Vec<&HeadClassResult> = classification.results
+        let layer_results: Vec<&HeadClassResult> = classification
+            .results
             .iter()
             .filter(|r| r.layer == layer)
             .collect();
@@ -260,7 +254,9 @@ pub fn format_classification(cls: &ModelHeadClassification) -> String {
     let mut out = String::new();
     out.push_str(&format!(
         "\n=== Head Classification: {}/{} static ({:.1}%) ===\n\n",
-        cls.static_count, cls.total_heads, cls.static_fraction * 100.0,
+        cls.static_count,
+        cls.total_heads,
+        cls.static_fraction * 100.0,
     ));
 
     // Per-layer summary
@@ -272,18 +268,20 @@ pub fn format_classification(cls: &ModelHeadClassification) -> String {
 
     if num_q > 0 {
         let num_layers = cls.total_heads / num_q;
-        out.push_str(&format!("{:>5} {:>8} {:>8} {:>10}\n", "Layer", "Static", "Dynamic", "Mean cos"));
+        out.push_str(&format!(
+            "{:>5} {:>8} {:>8} {:>10}\n",
+            "Layer", "Static", "Dynamic", "Mean cos"
+        ));
         out.push_str(&"-".repeat(35));
         out.push('\n');
 
         for layer in 0..num_layers {
-            let layer_results: Vec<&HeadClassResult> = cls.results
-                .iter()
-                .filter(|r| r.layer == layer)
-                .collect();
+            let layer_results: Vec<&HeadClassResult> =
+                cls.results.iter().filter(|r| r.layer == layer).collect();
             let static_count = layer_results.iter().filter(|r| r.is_static).count();
             let dynamic_count = num_q - static_count;
-            let mean_cos: f32 = layer_results.iter().map(|r| r.mean_cosine).sum::<f32>() / num_q as f32;
+            let mean_cos: f32 =
+                layer_results.iter().map(|r| r.mean_cosine).sum::<f32>() / num_q as f32;
 
             let marker = if dynamic_count > 0 { " ←" } else { "" };
             out.push_str(&format!(
@@ -293,10 +291,7 @@ pub fn format_classification(cls: &ModelHeadClassification) -> String {
         }
     }
 
-    out.push_str(&format!(
-        "\nDynamic layers: {:?}\n",
-        cls.dynamic_layers,
-    ));
+    out.push_str(&format!("\nDynamic layers: {:?}\n", cls.dynamic_layers,));
     out.push_str(&format!(
         "KV cache reduction: {:.0}× (only dynamic layers need KV)\n",
         cls.total_heads as f64 / cls.dynamic_count.max(1) as f64,
@@ -316,5 +311,9 @@ fn cosine_sim(a: &[f32], b: &[f32]) -> f32 {
         nb += y as f64 * y as f64;
     }
     let denom = (na * nb).sqrt();
-    if denom < 1e-12 { 0.0 } else { (dot / denom) as f32 }
+    if denom < 1e-12 {
+        0.0
+    } else {
+        (dot / denom) as f32
+    }
 }

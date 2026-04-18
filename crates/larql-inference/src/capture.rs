@@ -85,7 +85,10 @@ impl InferenceModel {
         let model_path = resolve_model_path(model)?;
         let mut weights = load_model_dir(&model_path)?;
         let freed = weights.drop_ffn_weights();
-        eprintln!("[walk-only] Dropped FFN weights: {:.1} GB freed", freed as f64 / 1e9);
+        eprintln!(
+            "[walk-only] Dropped FFN weights: {:.1} GB freed",
+            freed as f64 / 1e9
+        );
         let tokenizer = load_tokenizer(&model_path)?;
         Ok(Self {
             weights,

@@ -40,17 +40,13 @@ pub mod metal;
 
 // ── Re-exports: pipeline types ──
 
-pub use pipeline::{
-    QuantFormat, QuantWeight,
-    NormType, FfnType, Activation,
-    FullPipelineLayer,
-};
+pub use pipeline::{Activation, FfnType, FullPipelineLayer, NormType, QuantFormat, QuantWeight};
 
 // ── Re-exports: backend ──
 
-pub use backend::{ComputeBackend, MatMulOp, dot_proj_gpu, matmul_gpu};
+pub use backend::{dot_proj_gpu, matmul_gpu, ComputeBackend, MatMulOp};
+pub use cpu::ops::vector::{cosine, dot, norm};
 pub use cpu::CpuBackend;
-pub use cpu::ops::vector::{dot, norm, cosine};
 
 #[cfg(feature = "metal")]
 pub use metal::MetalBackend;

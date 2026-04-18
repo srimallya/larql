@@ -1,7 +1,7 @@
 pub mod head_classifier;
 pub mod template_cache;
 
-use crate::{KvStrategy, model_config::ModelConfig};
+use crate::{model_config::ModelConfig, KvStrategy};
 
 /// Strategy 4: Hybrid RS + Cracked Attention.
 ///
@@ -36,19 +36,15 @@ impl HybridCrackedAttention {
     pub fn gemma_4b() -> Self {
         Self {
             static_head_fraction: 0.955,
-            dynamic_layers: 2,          // ~L13, L24-L26 have dynamic heads
-            routing_table_bytes: 360_448, // 352 KB
+            dynamic_layers: 2,               // ~L13, L24-L26 have dynamic heads
+            routing_table_bytes: 360_448,    // 352 KB
             template_cache_bytes: 1_500_000, // ~1.5 MB per template
             dynamic_window: 512,
         }
     }
 
     /// Custom configuration.
-    pub fn new(
-        static_head_fraction: f64,
-        dynamic_layers: usize,
-        dynamic_window: usize,
-    ) -> Self {
+    pub fn new(static_head_fraction: f64, dynamic_layers: usize, dynamic_window: usize) -> Self {
         Self {
             static_head_fraction,
             dynamic_layers,
@@ -86,7 +82,11 @@ impl HybridCrackedAttention {
     pub fn compression_ratio(&self, config: &ModelConfig, seq_len: usize) -> f64 {
         let full = self.full_kv_bytes(config, seq_len) as f64;
         let hybrid = self.memory_bytes(config, seq_len) as f64;
-        if hybrid > 0.0 { full / hybrid } else { 0.0 }
+        if hybrid > 0.0 {
+            full / hybrid
+        } else {
+            0.0
+        }
     }
 }
 
@@ -130,10 +130,16 @@ impl KvStrategy for HybridCrackedAttention {
         buf
     }
 
-    fn decode(&self, encoded: &[u8], num_vectors: usize, dim: usize) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
+    fn decode(
+        &self,
+        encoded: &[u8],
+        num_vectors: usize,
+        dim: usize,
+    ) -> (Vec<Vec<f32>>, Vec<Vec<f32>>) {
         let _template_id = u32::from_le_bytes([encoded[0], encoded[1], encoded[2], encoded[3]]);
         let _total = u32::from_le_bytes([encoded[4], encoded[5], encoded[6], encoded[7]]) as usize;
-        let dynamic_count = u32::from_le_bytes([encoded[8], encoded[9], encoded[10], encoded[11]]) as usize;
+        let dynamic_count =
+            u32::from_le_bytes([encoded[8], encoded[9], encoded[10], encoded[11]]) as usize;
 
         let mut keys = Vec::with_capacity(num_vectors);
         let mut values = Vec::with_capacity(num_vectors);
@@ -146,7 +152,12 @@ impl KvStrategy for HybridCrackedAttention {
             for j in 0..dim {
                 let o = offset + j * 4;
                 if o + 3 < encoded.len() {
-                    let x = f32::from_le_bytes([encoded[o], encoded[o + 1], encoded[o + 2], encoded[o + 3]]);
+                    let x = f32::from_le_bytes([
+                        encoded[o],
+                        encoded[o + 1],
+                        encoded[o + 2],
+                        encoded[o + 3],
+                    ]);
                     v.push(x);
                 } else {
                     v.push(0.0);
@@ -191,7 +202,10 @@ mod tests {
         assert!(
             mem < standard / 5,
             "Hybrid at 4K ({} bytes = {:.1} MB) should be <20% of standard ({} bytes = {:.1} MB)",
-            mem, mem as f64 / 1e6, standard, standard as f64 / 1e6,
+            mem,
+            mem as f64 / 1e6,
+            standard,
+            standard as f64 / 1e6,
         );
     }
 
@@ -244,7 +258,10 @@ mod tests {
         // shared_bytes should be routing table + template cache
         let shared = hybrid.shared_bytes();
         assert!(shared > 1_000_000, "Shared infra should be >1MB");
-        assert!(shared < 5_000_000, "Shared infra should be <5MB per template");
+        assert!(
+            shared < 5_000_000,
+            "Shared infra should be <5MB per template"
+        );
     }
 
     #[test]
@@ -261,7 +278,8 @@ mod tests {
         assert!(
             encoded.len() < full_size / 2,
             "Encoded ({}) should be much smaller than full K+V ({}) — FFN adds zero",
-            encoded.len(), full_size,
+            encoded.len(),
+            full_size,
         );
     }
 
@@ -277,6 +295,9 @@ mod tests {
         assert!(ratio_4k > 5.0, "4K compression {ratio_4k:.1}x too low");
 
         // At 370K: expect 100x+ compression
-        assert!(ratio_370k > 10.0, "370K compression {ratio_370k:.1}x too low");
+        assert!(
+            ratio_370k > 10.0,
+            "370K compression {ratio_370k:.1}x too low"
+        );
     }
 }

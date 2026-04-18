@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
+use super::helpers::{dir_size, format_bytes, format_number};
+use super::{Backend, Session};
 use crate::ast::*;
 use crate::error::LqlError;
 use crate::relations::RelationClassifier;
-use super::{Backend, Session};
-use super::helpers::{format_number, format_bytes, dir_size};
 
 impl Session {
     pub(crate) fn exec_use(&mut self, target: &UseTarget) -> Result<Vec<String>, LqlError> {
@@ -75,13 +75,22 @@ impl Session {
                     }
                 }
 
-                self.backend = Backend::Vindex { path, config, patched, relation_classifier, router };
+                self.backend = Backend::Vindex {
+                    path,
+                    config,
+                    patched,
+                    relation_classifier,
+                    router,
+                };
                 // Reset any previous patch session
                 self.patch_recording = None;
                 self.auto_patch = false;
                 Ok(out)
             }
-            UseTarget::Model { id, auto_extract: _ } => {
+            UseTarget::Model {
+                id,
+                auto_extract: _,
+            } => {
                 let mut out = Vec::new();
                 out.push(format!("Loading model: {id}..."));
 
@@ -95,10 +104,7 @@ impl Session {
                 let size_gb = dir_size(&model_path) as f64 / (1024.0 * 1024.0 * 1024.0);
                 out.push(format!(
                     "Using model: {} ({} layers, hidden={}, {:.1} GB, live weights)",
-                    id,
-                    weights.num_layers,
-                    weights.hidden_size,
-                    size_gb,
+                    id, weights.num_layers, weights.hidden_size, size_gb,
                 ));
                 out.push("Supported: INFER, EXPLAIN INFER, STATS. For WALK/DESCRIBE/SELECT, use EXTRACT first.".into());
 
@@ -117,7 +123,13 @@ impl Session {
 
     pub(crate) fn exec_stats(&self, _vindex_path: Option<&str>) -> Result<Vec<String>, LqlError> {
         match &self.backend {
-            Backend::Vindex { path, config, patched, relation_classifier, .. } => {
+            Backend::Vindex {
+                path,
+                config,
+                patched,
+                relation_classifier,
+                ..
+            } => {
                 let index = patched.base();
                 let total_features: usize = config.layers.iter().map(|l| l.num_features).sum();
                 let file_size = dir_size(path);
@@ -195,15 +207,18 @@ impl Session {
 
                 // Layer band breakdown
                 let layers = index.loaded_layers();
-                let syntax_features: usize = layers.iter()
+                let syntax_features: usize = layers
+                    .iter()
                     .filter(|l| **l <= 13)
                     .map(|l| index.num_features(*l))
                     .sum();
-                let knowledge_features: usize = layers.iter()
+                let knowledge_features: usize = layers
+                    .iter()
                     .filter(|l| **l >= 14 && **l <= 27)
                     .map(|l| index.num_features(*l))
                     .sum();
-                let output_features: usize = layers.iter()
+                let output_features: usize = layers
+                    .iter()
                     .filter(|l| **l >= 28)
                     .map(|l| index.num_features(*l))
                     .sum();
@@ -244,15 +259,17 @@ impl Session {
                             0.0
                         };
                         let cluster_pct = (mapped_clusters as f64 / num_clusters as f64) * 100.0;
-                        let total_mapped_pct = ((mapped_clusters as f64 / num_clusters as f64) * 100.0)
-                            .min(100.0);
+                        let total_mapped_pct =
+                            ((mapped_clusters as f64 / num_clusters as f64) * 100.0).min(100.0);
                         let unmapped_pct = 100.0 - total_mapped_pct;
 
                         out.push(String::new());
                         out.push("  Coverage:".into());
                         out.push(format!(
                             "    Probe-confirmed:   {:.2}% of features ({} / {})",
-                            probe_pct, num_probes, format_number(total_features),
+                            probe_pct,
+                            num_probes,
+                            format_number(total_features),
                         ));
                         out.push(format!(
                             "    Cluster-labelled:  {:.0}% of clusters ({} / {})",
@@ -270,7 +287,9 @@ impl Session {
                 out.push(format!("Path:            {}", path.display()));
                 Ok(out)
             }
-            Backend::Weight { model_id, weights, .. } => {
+            Backend::Weight {
+                model_id, weights, ..
+            } => {
                 let mut out = Vec::new();
                 out.push(format!("Model:           {}", model_id));
                 out.push("Backend:         live weights (no vindex)".to_string());
@@ -278,7 +297,10 @@ impl Session {
                 out.push(format!("Layers:          {}", weights.num_layers));
                 out.push(format!("Hidden size:     {}", weights.hidden_size));
                 out.push(format!("Intermediate:    {}", weights.intermediate_size));
-                out.push(format!("Vocab size:      {}", format_number(weights.vocab_size)));
+                out.push(format!(
+                    "Vocab size:      {}",
+                    format_number(weights.vocab_size)
+                ));
                 out.push(String::new());
                 out.push("Supported:       INFER, EXPLAIN INFER, STATS".into());
                 out.push("For WALK/DESCRIBE/SELECT/INSERT: EXTRACT into a vindex first.".into());
@@ -390,12 +412,10 @@ impl Session {
         on_conflict: Option<CompileConflict>,
     ) -> Result<Vec<String>, LqlError> {
         let vindex_path = match vindex {
-            VindexRef::Current => {
-                match &self.backend {
-                    Backend::Vindex { path, .. } => path.clone(),
-                    _ => return Err(LqlError::NoBackend),
-                }
-            }
+            VindexRef::Current => match &self.backend {
+                Backend::Vindex { path, .. } => path.clone(),
+                _ => return Err(LqlError::NoBackend),
+            },
             VindexRef::Path(p) => PathBuf::from(p),
         };
 
@@ -422,7 +442,8 @@ impl Session {
                 "COMPILE INTO MODEL requires model weights in the vindex.\n\
                  This vindex was built without --include-weights.\n\
                  Rebuild: EXTRACT MODEL \"{}\" INTO \"{}\" WITH ALL",
-                config.model, vindex_path.display()
+                config.model,
+                vindex_path.display()
             )));
         }
 
@@ -455,25 +476,19 @@ impl Session {
             out.push(format!(
                 "MEMIT: {} fact(s) across {} layer(s)",
                 memit_facts.len(),
-                memit_facts.iter()
+                memit_facts
+                    .iter()
                     .map(|f| f.layer)
                     .collect::<std::collections::HashSet<_>>()
                     .len(),
             ));
 
-            let results = larql_inference::run_memit(
-                &weights,
-                &memit_facts,
-                ridge,
-                target_alpha,
-                &tokenizer,
-            ).map_err(|e| LqlError::Execution(format!("MEMIT failed: {e}")))?;
+            let results =
+                larql_inference::run_memit(&weights, &memit_facts, ridge, target_alpha, &tokenizer)
+                    .map_err(|e| LqlError::Execution(format!("MEMIT failed: {e}")))?;
 
             for result in &results {
-                let delta_norm: f32 = result.delta_w.iter()
-                    .map(|v| v * v)
-                    .sum::<f32>()
-                    .sqrt();
+                let delta_norm: f32 = result.delta_w.iter().map(|v| v * v).sum::<f32>().sqrt();
                 out.push(format!(
                     "  L{}: ΔW_down applied ({} facts, ‖ΔW‖={:.2})",
                     result.layer,
@@ -504,7 +519,14 @@ impl Session {
                 .map_err(|e| LqlError::exec("failed to copy tokenizer", e))?;
         }
 
-        out.insert(0, format!("Compiled {} → {}", vindex_path.display(), output_dir.display()));
+        out.insert(
+            0,
+            format!(
+                "Compiled {} → {}",
+                vindex_path.display(),
+                output_dir.display()
+            ),
+        );
         out.push(format!("Model: {}", config.model));
         out.push(format!("Size: {}", format_bytes(dir_size(&output_dir))));
         Ok(out)
@@ -535,14 +557,16 @@ impl Session {
             CompileConflict::LastWins => {}
             CompileConflict::Fail => {
                 if !collisions.is_empty() {
-                    let preview = collisions.iter()
+                    let preview = collisions
+                        .iter()
                         .take(5)
                         .map(|((l, f), n)| format!("L{l}/F{f} ({n} writes)"))
                         .collect::<Vec<_>>()
                         .join(", ");
                     return Err(LqlError::Execution(format!(
                         "COMPILE INTO VINDEX ON CONFLICT FAIL: {} colliding slot(s): {}",
-                        collisions.len(), preview
+                        collisions.len(),
+                        preview
                     )));
                 }
             }
@@ -564,18 +588,15 @@ impl Session {
         // layers, and we deliberately do NOT bake any inserted gate
         // vectors into gate_vectors.bin (see comment further down).
         let baked = patched.base().clone();
-        let layer_infos = baked.save_gate_vectors(&output_dir)
+        let layer_infos = baked
+            .save_gate_vectors(&output_dir)
             .map_err(|e| LqlError::exec("failed to save gate vectors", e))?;
         // We hard-link down_meta.bin from source (in the unchanging-file
         // loop below) rather than calling save_down_meta, because the
         // cloned base is in mmap mode and its heap-side `down_meta` is
         // empty — saving it would produce a 152-byte file with zero
         // features and break WALK / DESCRIBE / SHOW.
-        let dm_count: usize = config
-            .layers
-            .iter()
-            .map(|l| l.num_features)
-            .sum();
+        let dm_count: usize = config.layers.iter().map(|l| l.num_features).sum();
 
         // ── Step 2: hard-link unchanging weight files from the source ──
         //
@@ -627,7 +648,11 @@ impl Session {
         }
 
         // Label files (small, copy is fine).
-        for name in &["relation_clusters.json", "feature_clusters.jsonl", "feature_labels.json"] {
+        for name in &[
+            "relation_clusters.json",
+            "feature_clusters.jsonl",
+            "feature_labels.json",
+        ] {
             let src = path.join(name);
             let dst = output_dir.join(name);
             if src.exists() {
@@ -707,29 +732,42 @@ impl Session {
         // ── Step 5: serialize KNN store (Architecture B) ──
         let knn_count = patched.knn_store.len();
         if knn_count > 0 {
-            patched.knn_store.save(&output_dir.join("knn_store.bin"))
+            patched
+                .knn_store
+                .save(&output_dir.join("knn_store.bin"))
                 .map_err(|e| LqlError::exec("failed to save knn_store", e))?;
         }
 
         let mut out = Vec::new();
-        out.push(format!("Compiled {} → {}", source_path.display(), output_dir.display()));
+        out.push(format!(
+            "Compiled {} → {}",
+            source_path.display(),
+            output_dir.display()
+        ));
         out.push(format!("Features: {}", dm_count));
         if !collisions.is_empty() {
             let strategy = match on_conflict {
                 CompileConflict::LastWins => "LAST_WINS",
-                CompileConflict::HighestConfidence => "HIGHEST_CONFIDENCE (resolves like LAST_WINS for down vectors — see docs)",
+                CompileConflict::HighestConfidence => {
+                    "HIGHEST_CONFIDENCE (resolves like LAST_WINS for down vectors — see docs)"
+                }
                 CompileConflict::Fail => "FAIL",
             };
             out.push(format!(
                 "Conflicts: {} slot(s) touched by multiple patches — strategy: {}",
-                collisions.len(), strategy,
+                collisions.len(),
+                strategy,
             ));
         }
         if overrides_applied > 0 {
             out.push(format!(
                 "Down overrides baked: {} ({} layers touched)",
                 overrides_applied,
-                down_overrides.keys().map(|(l, _)| *l).collect::<std::collections::HashSet<_>>().len(),
+                down_overrides
+                    .keys()
+                    .map(|(l, _)| *l)
+                    .collect::<std::collections::HashSet<_>>()
+                    .len(),
             ));
         }
         if knn_count > 0 {
@@ -798,12 +836,8 @@ impl Session {
                     break;
                 }
 
-                let meta_a = metas_a
-                    .and_then(|m| m.get(feat))
-                    .and_then(|m| m.as_ref());
-                let meta_b = metas_b
-                    .and_then(|m| m.get(feat))
-                    .and_then(|m| m.as_ref());
+                let meta_a = metas_a.and_then(|m| m.get(feat)).and_then(|m| m.as_ref());
+                let meta_b = metas_b.and_then(|m| m.get(feat)).and_then(|m| m.as_ref());
 
                 let status = match (meta_a, meta_b) {
                     (Some(a), Some(b)) => {
@@ -832,7 +866,10 @@ impl Session {
         if diff_count == 0 {
             out.push("  (no differences found)".into());
         } else {
-            out.push(format!("\n{} differences shown (limit {})", diff_count, limit));
+            out.push(format!(
+                "\n{} differences shown (limit {})",
+                diff_count, limit
+            ));
         }
 
         // If INTO PATCH specified, extract diff as a .vlp file
@@ -842,7 +879,9 @@ impl Session {
             // Re-scan without limit for the full diff
             for layer in &layers_a {
                 if let Some(l) = layer_filter {
-                    if *layer != l as usize { continue; }
+                    if *layer != l as usize {
+                        continue;
+                    }
                 }
                 let metas_a = index_a.down_meta_at(*layer);
                 let metas_b = index_b.down_meta_at(*layer);
@@ -854,7 +893,10 @@ impl Session {
                     let mb = metas_b.and_then(|m| m.get(feat)).and_then(|m| m.as_ref());
 
                     match (ma, mb) {
-                        (Some(_a), Some(b)) if _a.top_token != b.top_token || (_a.c_score - b.c_score).abs() > 0.01 => {
+                        (Some(_a), Some(b))
+                            if _a.top_token != b.top_token
+                                || (_a.c_score - b.c_score).abs() > 0.01 =>
+                        {
                             operations.push(larql_vindex::PatchOp::Update {
                                 layer: *layer,
                                 feature: feat,
@@ -905,18 +947,27 @@ impl Session {
                 base_model: model_name,
                 base_checksum: None,
                 created_at: String::new(),
-                description: Some(format!("Diff: {} vs {}", path_a.display(), path_b.display())),
+                description: Some(format!(
+                    "Diff: {} vs {}",
+                    path_a.display(),
+                    path_b.display()
+                )),
                 author: None,
                 tags: vec![],
                 operations,
             };
 
             let (ins, upd, del) = patch.counts();
-            patch.save(std::path::Path::new(patch_path))
+            patch
+                .save(std::path::Path::new(patch_path))
                 .map_err(|e| LqlError::exec("failed to save patch", e))?;
             out.push(format!(
                 "Extracted: {} ({} ops: {} inserts, {} updates, {} deletes)",
-                patch_path, patch.len(), ins, upd, del,
+                patch_path,
+                patch.len(),
+                ins,
+                upd,
+                del,
             ));
         }
 
@@ -971,7 +1022,14 @@ fn collect_memit_facts(
 
     for patch in &patched.patches {
         for op in &patch.operations {
-            if let larql_vindex::PatchOp::Insert { layer, entity, relation, target, .. } = op {
+            if let larql_vindex::PatchOp::Insert {
+                layer,
+                entity,
+                relation,
+                target,
+                ..
+            } = op
+            {
                 let rel_str = relation.as_deref().unwrap_or("relation");
                 let key = (entity.clone(), rel_str.to_string(), target.clone(), *layer);
                 if !seen.insert(key) {
@@ -980,19 +1038,17 @@ fn collect_memit_facts(
 
                 let rel_words = rel_str.replace(['-', '_'], " ");
                 let prompt = format!("The {rel_words} of {entity} is");
-                let encoding = tokenizer.encode(prompt.as_str(), true)
+                let encoding = tokenizer
+                    .encode(prompt.as_str(), true)
                     .map_err(|e| crate::error::LqlError::exec("tokenize MEMIT prompt", e))?;
                 let prompt_tokens: Vec<u32> = encoding.get_ids().to_vec();
 
                 // Target: first token of " " + target (matches INSERT semantics)
                 let spaced = format!(" {target}");
-                let target_encoding = tokenizer.encode(spaced.as_str(), false)
+                let target_encoding = tokenizer
+                    .encode(spaced.as_str(), false)
                     .map_err(|e| crate::error::LqlError::exec("tokenize MEMIT target", e))?;
-                let target_token_id = target_encoding
-                    .get_ids()
-                    .first()
-                    .copied()
-                    .unwrap_or(0);
+                let target_token_id = target_encoding.get_ids().first().copied().unwrap_or(0);
 
                 facts.push(larql_inference::MemitFact {
                     prompt_tokens,
@@ -1317,18 +1373,32 @@ fn patch_up_weights(
     // those layers is silently skipped.
     let mut layer_up_lookup: HashMap<usize, (String, u64, u64)> = HashMap::new();
     for entry in &entries {
-        let Some(key) = entry.get("key").and_then(|v| v.as_str()) else { continue };
+        let Some(key) = entry.get("key").and_then(|v| v.as_str()) else {
+            continue;
+        };
         if !key.contains("up_proj") {
             continue;
         }
-        let Some(file) = entry.get("file").and_then(|v| v.as_str()) else { continue };
-        let Some(offset) = entry.get("offset").and_then(|v| v.as_u64()) else { continue };
-        let Some(length) = entry.get("length").and_then(|v| v.as_u64()) else { continue };
+        let Some(file) = entry.get("file").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(offset) = entry.get("offset").and_then(|v| v.as_u64()) else {
+            continue;
+        };
+        let Some(length) = entry.get("length").and_then(|v| v.as_u64()) else {
+            continue;
+        };
         // Extract the layer number from the key: the segment after
         // `layers.` and before the next `.`.
-        let Some(rest) = key.split("layers.").nth(1) else { continue };
-        let Some(layer_str) = rest.split('.').next() else { continue };
-        let Ok(layer) = layer_str.parse::<usize>() else { continue };
+        let Some(rest) = key.split("layers.").nth(1) else {
+            continue;
+        };
+        let Some(layer_str) = rest.split('.').next() else {
+            continue;
+        };
+        let Ok(layer) = layer_str.parse::<usize>() else {
+            continue;
+        };
         layer_up_lookup.insert(layer, (file.to_string(), offset, length));
     }
 
@@ -1453,8 +1523,8 @@ mod compile_into_vindex_tests {
     //!
     //! No real vindex required — these run in CI with no model on disk.
     use super::*;
-    use std::collections::HashMap;
     use larql_vindex::{PatchOp, VindexPatch};
+    use std::collections::HashMap;
 
     fn make_patch(ops: Vec<PatchOp>) -> VindexPatch {
         VindexPatch {
@@ -1503,17 +1573,18 @@ mod compile_into_vindex_tests {
 
     #[test]
     fn collisions_ignore_repeats_within_one_patch() {
-        let patches = vec![
-            make_patch(vec![insert_op(1, 10), insert_op(1, 10)]),
-        ];
+        let patches = vec![make_patch(vec![insert_op(1, 10), insert_op(1, 10)])];
         assert!(collect_compile_collisions(&patches).is_empty());
     }
-
 
     /// Build a minimal `VindexConfig` shaped for these tests.
     /// Only the dimensions matter for `patch_down_weights`; everything
     /// else is dummy.
-    fn mini_config(num_layers: usize, hidden: usize, intermediate: usize) -> larql_vindex::VindexConfig {
+    fn mini_config(
+        num_layers: usize,
+        hidden: usize,
+        intermediate: usize,
+    ) -> larql_vindex::VindexConfig {
         larql_vindex::VindexConfig {
             version: 1,
             model: "test".into(),
@@ -1587,7 +1658,9 @@ mod compile_into_vindex_tests {
         let mut out = Vec::with_capacity(hidden);
         for row in 0..hidden {
             let cell = (layer * layer_elems + row * intermediate + feature) * 4;
-            out.push(f32::from_le_bytes(bytes[cell..cell + 4].try_into().unwrap()));
+            out.push(f32::from_le_bytes(
+                bytes[cell..cell + 4].try_into().unwrap(),
+            ));
         }
         let _ = num_layers; // unused but documents the layout
         out
@@ -1653,8 +1726,9 @@ mod compile_into_vindex_tests {
         // Adjacent column at L2 F4 must be untouched.
         let neighbour = read_column_f32(&dst, layer, feature - 1, num_layers, hidden, intermediate);
         for (row, val) in neighbour.iter().enumerate() {
-            let expected =
-                ((layer * hidden * intermediate + row * intermediate + (feature - 1)) as f32) * 0.001;
+            let expected = ((layer * hidden * intermediate + row * intermediate + (feature - 1))
+                as f32)
+                * 0.001;
             assert!(
                 (val - expected).abs() < 1e-6,
                 "L2 F4 row {row}: got {val}, expected {expected}"
